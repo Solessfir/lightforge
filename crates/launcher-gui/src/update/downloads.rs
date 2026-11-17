@@ -167,6 +167,10 @@ impl Lightforge {
                 if !paused_by_launch {
                     self.downloads.finished(&code);
                 }
+                if !paused_by_launch && !matches!(&result, Ok(done) if done.complete) {
+                    // Stopped, cancelled or failed: the tray's launch goes with it.
+                    let _ = self.tray_update_done(&code, false);
+                }
                 if self.winding_down.as_ref() == Some(&code) {
                     self.winding_down = None;
                 }
@@ -235,7 +239,8 @@ impl Lightforge {
                         note(self, installed);
                         // The download registered it with Battle.net: PLAY's route can change.
                         let registry = Task::perform(tasks::installed_versions(self.layout.clone()), Message::InstalledVersions);
-                        Task::batch([self.pump(), self.reload_if_showing(&code), told, registry])
+                        let play = self.tray_update_done(&code, true);
+                        Task::batch([self.pump(), self.reload_if_showing(&code), told, registry, play])
                     }
                     Ok(done) if done.cancelled => {
                         // Paused, so it keeps its place with what it reached.
