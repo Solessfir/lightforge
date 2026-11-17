@@ -144,6 +144,7 @@ fn main() -> iced::Result {
     }
     tune_allocator();
     fit::drop_dead_wayland();
+    theme::init_fonts();
     fit::take_over_scale();
     fit::composited();
     trace::begin();
