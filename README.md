@@ -31,6 +31,16 @@ get a tile here too. You choose how they run:
   too. Blizzard's terms don't allow this and your account could be suspended,
   so [read this first](DISCLAIMER.md#the-optional-battlenet-sign-in).
 
+In **Seamless Battle.net Mode**, which keeps Battle.net signed in and hidden
+while Lightforge is open, the GUI's **Play** button launches official WoW
+through it to use its remembered sign-in, and **Launch via Lightforge** starts
+it directly. Without it, Play launches directly. The
+CLI's `play` command launches directly with manual login and the game's own
+Proton and Game Settings.
+When the running client reports a game-time expiry for its selected WoW license,
+Lightforge shows the days remaining below the installed version. Partial days round
+up; missing, expired, or more than 24-hour-old observations are hidden.
+
 ## Install
 
 Every package and the installer are on the

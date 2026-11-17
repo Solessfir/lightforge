@@ -324,6 +324,8 @@ impl Lightforge {
                     }
                 }
                 if !up {
+                    self.game_time = None;
+                    self.game_time_checked = None;
                     self.update_pending = None;
                 }
                 // `|`, not `||`: both are taken, or one answers again next poll.
@@ -338,10 +340,20 @@ impl Lightforge {
                     ));
                 }
                 match up {
-                    true => self.check_update_pending(),
+                    true => Task::batch([self.check_update_pending(), self.check_game_time()]),
                     false if vanished => self.read_missing_accounts(),
                     false => Task::none(),
                 }
+            }
+
+            Message::GameTimeRead(code, at, time) => {
+                if self.client_up && self.client_phase == ClientPhase::Settled
+                    && code == self.selected.code
+                    && self.game_time_checked.as_ref() == Some(&(code.clone(), at))
+                {
+                    self.game_time = time.map(|time| (code, time));
+                }
+                Task::none()
             }
 
             Message::ClientUpdatePending(code, pending) => {
