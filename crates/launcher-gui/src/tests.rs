@@ -1826,6 +1826,17 @@ fn incomplete() -> Complete {
 }
 
 #[test]
+fn opening_battle_net_never_requests_a_game_launch() {
+    let (mut app, _scratch) = test_app();
+    app.client_up = false;
+    assert!(matches!(app.battle_net_press(), Some(Message::OpenBattleNet)));
+    app.client_up = true;
+    assert!(matches!(app.battle_net_press(), Some(Message::ShowBattleNet)));
+    app.busy = true;
+    assert!(app.battle_net_press().is_none());
+}
+
+#[test]
 fn battle_net_running_offers_show_and_quit_and_closes_the_menu_when_it_goes() {
     let (mut app, _scratch) = test_app();
     app.dirs = None;
@@ -1850,6 +1861,17 @@ fn nothing_starts_in_the_background_unless_asked() {
     let (mut app, _scratch) = test_app();
     let _ = app.warm_client();
     assert_eq!(app.client_phase, ClientPhase::Settled);
+}
+
+#[test]
+fn a_private_server_profile_never_plays_via_battle_net() {
+    let (mut app, _scratch, code) = seamless_and_playable(true);
+    assert_eq!(app.play_launch(), Launch::BattleNet);
+    app.config.product_mut(&code).unwrap().profile.realmlist_override = Some("private.example".to_owned());
+    assert_eq!(app.play_launch(), Launch::Game);
+    app.config.product_mut(&code).unwrap().profile.realmlist_override = None;
+    app.config.product_mut(&code).unwrap().profile.cdn_override = Some("https://private.example".to_owned());
+    assert_eq!(app.play_launch(), Launch::Game);
 }
 
 #[test]
@@ -2569,4 +2591,34 @@ fn launch_via_lightforge_starts_the_game_without_battle_net() {
 
     assert_eq!(app.launch_after_client, None);
     assert!(app.busy, "the direct start went ahead");
+}
+
+#[test]
+fn game_time_only_shows_fresh_data_for_the_selected_running_client() {
+    use std::time::SystemTime;
+    use lightforge_core::battlenet::GameTime;
+    let (mut app, _scratch) = test_app();
+    app.client_up = true;
+    let now = SystemTime::now();
+    let time = GameTime { expires_at: now + Duration::from_secs(90_000), observed_at: now - Duration::from_secs(1) };
+    let code = app.selected.code.clone();
+    let at = Instant::now();
+    app.game_time_checked = Some((code.clone(), at));
+    let _ = app.update(Message::GameTimeRead(code.clone(), at, Some(time)));
+    assert_eq!(app.game_time_days(), Some(2));
+    let _ = app.check_game_time();
+    assert_eq!(app.game_time_checked, Some((code.clone(), at)), "repeated polls are throttled");
+    app.client_phase = ClientPhase::SigningIn;
+    assert_eq!(app.game_time_days(), None);
+    app.client_phase = ClientPhase::Settled;
+    app.game_time = Some((ProductCode::Custom("other".into()), time));
+    assert_eq!(app.game_time_days(), None);
+    app.game_time = Some((code.clone(), GameTime { observed_at: now - Duration::from_secs(86_401), ..time }));
+    assert_eq!(app.game_time_days(), None);
+    app.game_time = Some((code.clone(), time));
+    let _ = app.update(Message::ClientSeen { up: false, game: false });
+    assert!(app.game_time.is_none());
+    app.client_up = true;
+    let _ = app.update(Message::GameTimeRead(code, at, Some(time)));
+    assert!(app.game_time.is_none(), "a result from before the client stopped is ignored");
 }
