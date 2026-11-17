@@ -18,45 +18,17 @@ impl Lightforge {
             }
 
             Message::CloseRequested(id) => {
-                // Typed edits still waiting for typing to pause.
-                if self.config_unsaved {
-                    self.save_config();
-                }
-                if self.bnet_limit_unsaved {
-                    let written = lightforge_core::battlenet::set_download_limit(
-                        &self.layout,
-                        &self.config.prefix_user,
-                        self.typed_battle_net_limit().map(|mbps| mbps * 1_000_000),
-                    );
-                    if let Err(e) = written {
-                        tracing::warn!("battle.net download limit not saved on close: {}", chain(&e));
+                if self.config.close_to_tray && self.closing.is_none() {
+                    if let Some(hide) = self.hide_to_tray() {
+                        return Ok(hide);
                     }
                 }
-                // A deep scan only reads; there is nothing to wind down.
-                if let Some(cancel) = &self.deep_cancel {
-                    cancel.cancel();
-                }
-                // Closing mid-transfer must not orphan what was fetched: trip
-                // the token, let the run checkpoint its store, then close.
-                if let Some(code) = self.running().map(|d| d.code.clone()) {
-                    // Saved as running a message ago; keep it that way.
-                    self.queue_frozen = true;
-                    self.pause(&code);
-                }
-                // Other writers finish too; the window closes after them.
-                match self.close_waits_for() {
-                    Some(what) => {
-                        self.closing = Some(id);
-                        self.status = format!("finishing {what} safely…");
-                        Task::none()
-                    }
-                    None => iced::window::close(id),
-                }
+                self.quit_window(id)
             }
 
             // A second one does not wait for the checkpoint.
             Message::StopSignal if self.closing.is_some() => iced::exit(),
-            Message::StopSignal => iced::window::oldest().and_then(|id| Task::done(Message::CloseRequested(id))),
+            Message::StopSignal => self.quit_window(self.window_id),
 
             Message::SplashDone(count) => {
                 // The wizard counts off this same fetch.
@@ -71,7 +43,22 @@ impl Lightforge {
 
             Message::FinishSplash => self.finish_splash(),
 
-            Message::Exit => iced::exit(),
+            Message::Exit => self.quit_window(self.window_id),
+
+            Message::Tray(tray::Event::Available(available)) => {
+                self.tray_available = available;
+                match !available && self.tray_hidden {
+                    true => self.restore_from_tray(),
+                    false => Task::none(),
+                }
+            }
+            Message::Tray(tray::Event::Show) => self.restore_from_tray(),
+            Message::Tray(tray::Event::Quit) => Task::done(Message::Exit),
+            Message::Tray(tray::Event::Play(code)) => self.launch_from_tray(code),
+            Message::TrayStartupTimeout => match self.tray_hidden && !self.tray_available {
+                true => self.restore_from_tray(),
+                false => Task::none(),
+            },
 
             // Sizes come in points at iced's scale then; across a scale change
             // they are stale (measured: 1080 px read as 1458). Tagged by
@@ -132,21 +119,49 @@ impl Lightforge {
             }
 
             Message::WindowFocused(focused) => {
-                self.window_focused = focused;
+                self.window_focused = focused && !self.tray_hidden;
                 Task::none()
             }
 
             // Compositors may refuse the focus (Wayland's focus-stealing
             // rules); the attention request still marks the taskbar entry.
-            Message::Raise => iced::window::oldest().and_then(|id| {
-                Task::batch([
-                    iced::window::minimize(id, false),
-                    iced::window::gain_focus(id),
-                    iced::window::request_user_attention(id, Some(iced::window::UserAttention::Informational)),
-                ])
-            }),
+            Message::Raise => self.restore_from_tray(),
             other => return Err(other),
         })
+    }
+
+    fn quit_window(&mut self, id: iced::window::Id) -> Task<Message> {
+        // Typed edits still waiting for typing to pause.
+        if self.config_unsaved {
+            self.save_config();
+        }
+        if self.bnet_limit_unsaved {
+            let written = lightforge_core::battlenet::set_download_limit(
+                &self.layout,
+                &self.config.prefix_user,
+                self.typed_battle_net_limit().map(|mbps| mbps * 1_000_000),
+            );
+            if let Err(e) = written {
+                tracing::warn!("battle.net download limit not saved on close: {}", chain(&e));
+            }
+        }
+        if let Some(cancel) = &self.deep_cancel {
+            cancel.cancel();
+        }
+        // Preserve the running queue entry until its writer checkpoints.
+        if let Some(code) = self.running().map(|d| d.code.clone()) {
+            self.queue_frozen = true;
+            self.pause(&code);
+        }
+        self.closing = Some(id);
+        if let Some(warming) = self.warming.take() {
+            warming.cancel();
+        }
+        // `close_when_free` exits once nothing is left to wait for.
+        if let Some(what) = self.close_waits_for() {
+            self.status = format!("finishing {what} safely…");
+        }
+        Task::none()
     }
 
     /// App-wide switches, the release notes, and Lightforge's own updates.
@@ -209,6 +224,18 @@ impl Lightforge {
 
             Message::MinimizeOnLaunch(on) => {
                 self.config.minimize_on_launch = on;
+                self.save_config();
+                Task::none()
+            }
+
+            Message::CloseToTray(on) => {
+                self.config.close_to_tray = on;
+                self.save_config();
+                Task::none()
+            }
+
+            Message::HideToTrayOnLaunch(on) => {
+                self.config.hide_to_tray_on_launch = on;
                 self.save_config();
                 Task::none()
             }

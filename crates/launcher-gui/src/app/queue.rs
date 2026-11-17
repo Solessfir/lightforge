@@ -176,12 +176,13 @@ impl Lightforge {
             .or(self.setup_running.then_some("setup"))
     }
 
-    /// Close the window a close request left waiting, once nothing it waits
-    /// for is left. Run after every message.
+    /// Finish a quit that was left waiting, once nothing it waits for is
+    /// left. Run after every message. `closing` stays set, so nothing new
+    /// starts on the way out.
     pub(crate) fn close_when_free(&mut self) -> Task<Message> {
-        match self.close_waits_for() {
-            None => self.closing.take().map_or_else(Task::none, iced::window::close),
-            Some(_) => Task::none(),
+        match self.closing.is_some() && self.close_waits_for().is_none() {
+            true => iced::exit(),
+            false => Task::none(),
         }
     }
 
@@ -286,7 +287,7 @@ impl Lightforge {
         if self.store_writer().is_some() || self.deep_cancel.is_some() {
             return Task::none();
         }
-        // `close_when_free` closes the window; nothing new starts before it.
+        // `close_when_free` exits; nothing new starts before it.
         if self.closing.is_some() {
             return Task::none();
         }
@@ -343,6 +344,10 @@ impl Lightforge {
 
     /// Stop one product's transfer, keeping what it reached.
     pub(crate) fn pause(&mut self, code: &ProductCode) {
+        // A paused or dropped update no longer owes the tray a launch.
+        if self.tray_play.as_ref() == Some(code) {
+            self.tray_play = None;
+        }
         let Some(entry) = self.queue.iter_mut().find(|d| &d.code == code) else {
             return;
         };

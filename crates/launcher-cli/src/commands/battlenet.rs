@@ -93,7 +93,7 @@ pub(crate) fn battlenet_config(ctx: Ctx) -> Result<()> {
     print_tweaks(&tweaks);
 
     let background = config.battle_net_in_background;
-    let account_tweaks = battlenet::account_tweaks(background, background && battlenet::tray_present());
+    let account_tweaks = battlenet::account_tweaks(background, background);
     let accounts = battlenet::configure_accounts(&layout, user, &account_tweaks)
         .context("writing the per-account config")?;
     if accounts.is_empty() {
