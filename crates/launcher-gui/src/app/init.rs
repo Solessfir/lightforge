@@ -135,6 +135,7 @@ impl Lightforge {
             scan_for: None,
             repairing: None,
             installed_versions: HashMap::new(),
+            registry_read: false,
             // From the start: a client may write the registry unprompted.
             registry_watch: Some(RegistryWatch::new()),
             known_codes: Vec::new(),
@@ -201,6 +202,7 @@ impl Lightforge {
             launching: None,
             launch_selection: None,
             tray_play: None,
+            play_request: None,
             playing: Vec::new(),
             stop_dialog: None,
             version_dialog: None,

@@ -2698,6 +2698,45 @@ fn hidden_windows_ignore_queued_focus_events() {
 }
 
 #[test]
+fn a_play_request_waits_for_the_game_to_be_playable() {
+    let (mut app, _scratch) = test_app();
+    app.tray_installed.insert(ProductCode::Retail);
+    app.config.battle_net_in_background = true;
+    let _ = app.update(Message::PlayRequested(ProductCode::Retail));
+    assert!(app.play_request.is_some(), "Battle.net's registry has not been read");
+    let registry = HashMap::from([(ProductCode::Retail.as_str().to_owned(), "11.2.7.65000".to_owned())]);
+    let _ = app.update(Message::InstalledVersions(registry));
+    app.tray_hidden = true;
+    app.tray_installed.insert(ProductCode::Retail);
+    let _ = app.update(Message::PlayRequested(ProductCode::Retail));
+    assert!(app.play_request.is_some(), "sign-in is still pending");
+    // Unregistered, it starts directly.
+    app.installed_versions.clear();
+    let _ = app.update(Message::WindowFocused(false));
+    assert!(app.play_request.is_none());
+    assert_eq!(app.tray_play, Some(ProductCode::Retail), "it goes the tray's way, through the version check");
+
+    let _ = app.update(Message::TrayChecked(ProductCode::Retail, tray_check(&app, &ProductCode::Retail, "newer")));
+    assert!(app.download_for(&ProductCode::Retail).is_some(), "the update is queued");
+    let _ = app.update(Message::Downloaded(ProductCode::Retail, Ok(Box::new(Complete { complete: true, ..incomplete() }))));
+    assert_eq!(app.launching, Some(ProductCode::Retail), "the updated game starts");
+    assert!(app.tray_hidden);
+    let _ = app.update(Message::PlayRequested(ProductCode::Retail));
+    assert!(app.play_request.is_none(), "a second press does not wait to retry this launch");
+}
+
+#[test]
+fn a_play_request_that_never_becomes_playable_opens_the_window() {
+    let (mut app, _scratch) = test_app();
+    app.tray_hidden = true;
+    let Some(asked) = Instant::now().checked_sub(Duration::from_secs(600)) else { return };
+    app.play_request = Some((ProductCode::Custom("missing".into()), asked));
+    let _ = app.update(Message::WindowFocused(false));
+    assert!(app.play_request.is_none());
+    assert!(!app.tray_hidden);
+}
+
+#[test]
 fn tray_launch_keeps_the_window_hidden_and_rechecks_availability() {
     let (mut app, _scratch) = test_app();
     let mut setup = SetupStatus::inspect(&app.layout, app.dirs.as_ref().unwrap(), &app.config);
