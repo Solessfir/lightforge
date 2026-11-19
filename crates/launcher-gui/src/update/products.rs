@@ -266,6 +266,7 @@ impl Lightforge {
         Ok(match message {
             Message::InstalledVersions(found) => {
                 self.installed_versions = found;
+                self.registry_read = true;
                 Task::none()
             }
 
