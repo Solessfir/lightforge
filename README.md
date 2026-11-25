@@ -34,7 +34,8 @@ get a tile here too. You choose how they run:
 In **Seamless Battle.net Mode**, which keeps Battle.net signed in and hidden
 while Lightforge is open, the GUI's **Play** button launches official WoW
 through it to use its remembered sign-in, and **Launch via Lightforge** starts
-it directly. Without it, Play launches directly. The
+it directly. Without it, Play launches directly, signed in
+if the experimental sign-in above is on; the tray and `--play` work with either. The
 CLI's `play` command launches directly with manual login and the game's own
 Proton and Game Settings.
 When the running client reports a game-time expiry for its selected WoW license,
@@ -55,8 +56,8 @@ update is needed, the requested game launches after it completes; launch errors
 restore the window. Choose **Quit** in the tray menu or **Exit** in
 the app menu to exit safely. Settings > General has **Close to tray** and
 **Hide to tray when a game starts** switches. Without a system tray, closing
-exits normally; if the tray disappears while Lightforge is hidden, its window
-returns. Steam Game Mode keeps its normal close behavior.
+exits normally; if the tray disappears while Lightforge is hidden and is not
+back within five seconds, its window returns. Steam Game Mode keeps its normal close behavior.
 For desktop login autostart, run `lightforge-gui --start-in-tray`. It starts
 without opening a window after initial setup; if no tray appears within five
 seconds, the window opens. This flag leaves an already-running instance alone.
