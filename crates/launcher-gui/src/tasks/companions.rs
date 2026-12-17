@@ -98,7 +98,7 @@ fn companion_runner(config: &Config, layout: &Layout, game: &ProductCode, runs: 
         None => joining_runner(layout, runner, || {
             runner_for(config, layout, game, match preferred {
                 Runs::Game => Runs::BattleNet,
-                Runs::BattleNet => Runs::Game,
+                Runs::BattleNet | Runs::Beside => Runs::Game,
             })
         }),
     }?;

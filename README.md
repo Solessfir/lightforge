@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/LightforgeProject/lightforge/actions/workflows/ci.yml/badge.svg)](https://github.com/LightforgeProject/lightforge/actions/workflows/ci.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-E9AB28?style=flat-square)](LICENSE)
-[![Status: beta](https://img.shields.io/badge/status-1.0.0--beta.14-00B4FF?style=flat-square)](RELEASES.md)
+[![Status: beta](https://img.shields.io/badge/status-1.0.0--beta.15-00B4FF?style=flat-square)](RELEASES.md)
 [![Linux](https://img.shields.io/badge/platform-Linux-8A94A3?style=flat-square)](#install)
 [![Discord](https://img.shields.io/badge/chat-Discord-5865F2?style=flat-square)](https://discord.gg/vtTgmUV9Bq)
 
@@ -200,8 +200,7 @@ Steam, Lutris or a system Wine.
 - **Manages addons** from CurseForge, WoWInterface, Tukui and GitHub, with
   update channels, changelogs, pinning, and WoWUp import and export.
 - **Tunes the game** with the CPU performance profile, MangoHud, Proton's
-  Wayland backend, optional high-resolution textures and your own environment
-  variables.
+  Wayland backend and your own environment variables.
 - **Sets Battle.net up for you**, then launches its games with one press. The
   in-game shop works too ([how](TECHDOC.md#the-in-game-shop)).
 - **Plays well on a controller**, with a handheld mode for the Steam Deck and
